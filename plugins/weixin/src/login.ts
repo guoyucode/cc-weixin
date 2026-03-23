@@ -20,7 +20,7 @@ interface LoginResult {
 }
 
 /** Step 1: Get QR code from server */
-export async function startLogin(apiBaseUrl: string): Promise<QRCodeResult> {
+export async function startLogin(apiBaseUrl: string, options?: { skipQrTerminal?: boolean }): Promise<QRCodeResult> {
   const resp = await fetch(`${apiBaseUrl}/ilink/bot/get_bot_qrcode?bot_type=3`);
   if (!resp.ok) {
     throw new Error(`Failed to get QR code: HTTP ${resp.status}`);
@@ -33,8 +33,8 @@ export async function startLogin(apiBaseUrl: string): Promise<QRCodeResult> {
 
   const qrcodeUrl = data.qrcode_img_content || "";
 
-  // Display QR code in terminal
-  if (qrcodeUrl) {
+  // Display QR code in terminal (skip in VSCode or when explicitly requested)
+  if (qrcodeUrl && !options?.skipQrTerminal) {
     qrcode.generate(qrcodeUrl, { small: true }, (output: string) => {
       process.stderr.write(output + "\n");
     });
@@ -53,8 +53,9 @@ export async function waitForLogin(params: {
   apiBaseUrl: string;
   timeoutMs?: number;
   maxRetries?: number;
+  skipQrTerminal?: boolean;
 }): Promise<LoginResult> {
-  const { qrcodeId, apiBaseUrl, timeoutMs = 480000, maxRetries = 3 } = params;
+  const { qrcodeId, apiBaseUrl, timeoutMs = 480000, maxRetries = 3, skipQrTerminal } = params;
   const deadline = Date.now() + timeoutMs;
   let currentQrcodeId = qrcodeId;
   let retryCount = 0;
@@ -106,8 +107,11 @@ export async function waitForLogin(params: {
             return { connected: false, message: "QR code expired after maximum retries." };
           }
           process.stderr.write("QR code expired, refreshing...\n");
-          const refreshed = await startLogin(apiBaseUrl);
+          const refreshed = await startLogin(apiBaseUrl, { skipQrTerminal });
           currentQrcodeId = refreshed.qrcodeId;
+          if (skipQrTerminal && refreshed.qrcodeUrl) {
+            process.stderr.write(`New QR code link:\n  ${refreshed.qrcodeUrl}\n`);
+          }
           break;
 
         case "wait":

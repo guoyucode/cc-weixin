@@ -13,6 +13,17 @@ import { execSync } from "node:child_process";
 
 const arg = process.argv[2];
 
+/**
+ * Detect if running inside VSCode (Claude Code VSCode extension or integrated terminal).
+ * ASCII QR codes render poorly in VSCode output, so we output a link instead.
+ */
+const isVSCode = !!(
+  process.env.VSCODE_PID ||
+  process.env.VSCODE_CWD ||
+  process.env.TERM_PROGRAM === "vscode" ||
+  process.env.VSCODE_IPC_HOOK
+);
+
 if (arg === "clear") {
   clearAccount();
   console.log("Account cleared.");
@@ -69,19 +80,31 @@ if (existing) {
   console.log(`  Connected since: ${existing.savedAt}`);
   console.log('\nRun "bun src/cli-login.ts clear" to disconnect.');
   registerMcpServer();
-  console.log("\nRestart Claude Code with:");
-  console.log("  claude --dangerously-load-development-channels server:weixin");
+  if (isVSCode) {
+    console.log("\nMCP server registered. Restart the Claude Code extension to activate the WeChat channel.");
+  } else {
+    console.log("\nRestart Claude Code with:");
+    console.log("  claude --dangerously-load-development-channels server:weixin");
+  }
   process.exit(0);
 }
 
 // Start login
 console.log("Starting WeChat QR login...\n");
-const qr = await startLogin(DEFAULT_BASE_URL);
-console.log(`\nScan the QR code above with WeChat, or open this URL:\n${qr.qrcodeUrl}\n`);
+const qr = await startLogin(DEFAULT_BASE_URL, { skipQrTerminal: isVSCode });
+
+if (isVSCode) {
+  console.log("Running in VSCode — QR code cannot be displayed here.");
+  console.log(`\nPlease open the following link in your browser, then scan the QR code with WeChat:\n`);
+  console.log(`  ${qr.qrcodeUrl}\n`);
+} else {
+  console.log(`\nScan the QR code above with WeChat, or open this URL:\n${qr.qrcodeUrl}\n`);
+}
 
 const result = await waitForLogin({
   qrcodeId: qr.qrcodeId,
   apiBaseUrl: DEFAULT_BASE_URL,
+  skipQrTerminal: isVSCode,
 });
 
 if (result.connected && result.token) {
@@ -95,8 +118,12 @@ if (result.connected && result.token) {
   console.log(`  User ID: ${result.userId}`);
   console.log(`  Base URL: ${result.baseUrl || DEFAULT_BASE_URL}`);
   registerMcpServer();
-  console.log("\nRestart Claude Code with:");
-  console.log("  claude --dangerously-load-development-channels server:weixin");
+  if (isVSCode) {
+    console.log("\nMCP server registered. Restart the Claude Code extension to activate the WeChat channel.");
+  } else {
+    console.log("\nRestart Claude Code with:");
+    console.log("  claude --dangerously-load-development-channels server:weixin");
+  }
 } else {
   console.log(`\nLogin failed: ${result.message}`);
   process.exit(1);

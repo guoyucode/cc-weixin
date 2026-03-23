@@ -23,13 +23,14 @@ If the user provides `clear` as an argument, append `clear`:
 cd "${CLAUDE_PLUGIN_ROOT:-$(dirname $(dirname $0))}" && bun install --no-summary 1>&2 && bun src/cli-login.ts clear
 ```
 
-The script handles everything: checking existing accounts, displaying the QR code, polling for scan result, and saving credentials.
+The script handles everything: checking existing accounts, displaying the QR code (or a link in VSCode), polling for scan result, and saving credentials.
+
+The script automatically detects the environment (CLI vs VSCode). In VSCode, ASCII QR codes cannot be rendered, so it outputs a scannable link instead.
 
 The script automatically registers the weixin MCP server globally using `claude mcp add --scope user`, so `server:weixin` works from any directory.
 
-After connecting, tell the user to restart Claude Code with:
-```
-claude --dangerously-load-development-channels server:weixin
-```
+After connecting:
+- **CLI**: Tell the user to restart Claude Code with: `claude --dangerously-load-development-channels server:weixin`
+- **VSCode**: Tell the user to restart the Claude Code extension to activate the WeChat channel.
 
 **Do NOT mention** `claude --channels plugin:weixin@cc-weixin` — this requires an official allowlist and is not yet available.
